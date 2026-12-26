@@ -23,8 +23,6 @@
 
   const swatchDock = document.getElementById('swatch-dock');
   const swatchRow = document.getElementById('swatch-row');
-  const sliderCx = document.getElementById('slider-cx');
-  const sliderCxVal = document.getElementById('slider-cx-val');
   const liveAnnouncer = document.getElementById('live-announcer');
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -47,8 +45,8 @@
 
   let vw = window.innerWidth;
   let vh = window.innerHeight;
-  let centerXRatio = 0.91;
-  let stageCx = vw * centerXRatio;
+  const CENTER_X_RATIO = 0.91;
+  let stageCx = vw * CENTER_X_RATIO;
   let stageCy = vh * 1.06;
   let minDim = Math.min(vw, vh);
   let quarterSpan = Math.min(vw * 1.05, vh * 1.24);
@@ -56,21 +54,12 @@
   function updateViewport() {
     vw = window.innerWidth;
     vh = window.innerHeight;
-    stageCx = vw * centerXRatio;
+    stageCx = vw * CENTER_X_RATIO;
     stageCy = vh * 1.06;
     minDim = Math.min(vw, vh);
     quarterSpan = Math.min(vw * 1.05, vh * 1.24);
   }
   updateViewport();
-
-  if (sliderCx) {
-    sliderCx.addEventListener('input', () => {
-      const pct = Number(sliderCx.value);
-      centerXRatio = pct / 100;
-      stageCx = vw * centerXRatio;
-      if (sliderCxVal) sliderCxVal.textContent = `${pct}%`;
-    });
-  }
 
   // Start directly on Running (catIdx = 0) in arc mode; overview remains intact on backdrop click / Esc
   const state = {
@@ -633,8 +622,7 @@
     if (
       e.target.closest('.swatch-dock') ||
       e.target.closest('.top-bar') ||
-      e.target.closest('.cat-dial') ||
-      e.target.closest('.tune-bar')
+      e.target.closest('.cat-dial')
     ) {
       return;
     }
