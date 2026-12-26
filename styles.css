@@ -1,0 +1,468 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #ffffff;
+  --ink: #0c0c0d;
+  --ink-muted: #6e6e73;
+  --ring-stroke: rgba(12, 12, 13, 0.14);
+  --ring-hover: #0077ff;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Helvetica Neue', 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+:where(button, [tabindex]):focus-visible {
+  outline: 2px solid #0077ff;
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* ---------------- Top Header ---------------- */
+.top-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: clamp(20px, 2.8vw, 34px) clamp(22px, 3vw, 40px) 0;
+  pointer-events: none;
+}
+
+.brand-left,
+.brand-right {
+  pointer-events: auto;
+}
+
+.wordmark {
+  display: block;
+  font-size: clamp(22px, 2.3vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.wordmark-on {
+  text-align: right;
+}
+
+/* Minimal left category list */
+.cat-list {
+  margin-top: clamp(22px, 3vh, 34px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.cat-rail-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 3px 8px 3px 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.cat-rail-btn:hover,
+.cat-rail-btn.is-hovered,
+.cat-rail-btn.is-active {
+  color: var(--ink);
+}
+
+.cat-rail-btn.is-active {
+  font-weight: 600;
+}
+
+/* ---------------- Main Interactive Stage ---------------- */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: default;
+}
+
+.app[data-mode="arc"] .stage {
+  cursor: grab;
+}
+
+.app[data-mode="arc"] .stage.is-dragging {
+  cursor: grabbing;
+}
+
+.rings-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ring-track {
+  fill: none;
+  stroke: none;
+}
+
+.ring-track.is-hovered {
+  stroke: none;
+}
+
+.ring-track.is-arc-guide {
+  stroke: none;
+}
+
+.ring-hit {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.app[data-mode="arc"] .ring-hit {
+  pointer-events: none;
+}
+
+/* ---------------- Sock Sprite Layer ---------------- */
+.socks-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.sock-node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 240px;
+  height: 240px;
+  margin-left: -120px;
+  margin-top: -120px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  will-change: transform, opacity;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 240ms ease;
+}
+
+.sock-node.is-hidden {
+  pointer-events: none;
+}
+
+.sock-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: none;
+  transition: opacity 160ms ease;
+}
+
+.sock-img.is-swapping {
+  opacity: 0.15;
+}
+
+/* ---------------- Active Product Header (Arc Mode) ---------------- */
+.active-header {
+  position: absolute;
+  left: 50%;
+  top: clamp(92px, 14vh, 148px);
+  transform: translateX(-50%);
+  z-index: 25;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 280ms var(--ease-out), translate 320ms var(--ease-out);
+  max-width: min(460px, 78vw);
+}
+
+.active-header.is-visible {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.active-name {
+  margin: 0;
+  font-size: clamp(16px, 1.65vw, 20px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.active-color {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: #3a3a3e;
+  letter-spacing: -0.01em;
+}
+
+/* ---------------- Arc Left/Right Arrows ---------------- */
+.arc-nav {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.arc-nav.is-visible {
+  opacity: 1;
+}
+
+.arc-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(12, 12, 13, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  scale: 1;
+  transition: scale 140ms ease, border-color 150ms ease;
+}
+
+.arc-arrow:hover {
+  border-color: rgba(12, 12, 13, 0.42);
+}
+
+.arc-arrow:active {
+  scale: 0.94;
+}
+
+.arc-prev {
+  left: clamp(16px, 2.6vw, 34px);
+}
+
+.arc-next {
+  right: clamp(16px, 2.6vw, 34px);
+}
+
+/* ---------------- Bottom Color Chips & 3D Flip QR ---------------- */
+.swatch-dock {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(44px, 7vh, 84px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 14px;
+  transition: opacity 300ms var(--ease-out), translate 360ms var(--ease-out);
+}
+
+.swatch-dock.is-visible {
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+}
+
+.swatch-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2vw, 24px);
+  flex-wrap: nowrap;
+}
+
+.chip-btn {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: clamp(78px, 9.6vh, 98px);
+  height: clamp(78px, 9.6vh, 98px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  perspective: 900px;
+  -webkit-tap-highlight-color: transparent;
+  scale: 1;
+  transition: scale 150ms var(--ease-out);
+}
+
+.chip-btn:hover {
+  scale: 1.05;
+}
+
+.chip-btn:active {
+  scale: 0.96;
+}
+
+.chip-inner {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 50%;
+}
+
+.chip-btn.is-flipped .chip-inner {
+  transform: rotateY(180deg);
+}
+
+.chip-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid rgba(12, 12, 13, 0.28);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.chip-btn.is-selected .chip-face {
+  border-color: var(--ink);
+  border-width: 1.5px;
+}
+
+.chip-front {
+  padding: 11px;
+}
+
+.chip-swatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(12, 12, 13, 0.14);
+}
+
+.chip-back {
+  transform: rotateY(180deg);
+  padding: 18%;
+  background: #ffffff;
+}
+
+.chip-qr {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chip-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------------- Responsive Adjustments ---------------- */
+@media (max-width: 780px) {
+  .cat-list {
+    margin-top: 16px;
+  }
+
+  .cat-rail-btn {
+    font-size: 13px;
+  }
+
+  .arc-arrow {
+    width: 34px;
+    height: 34px;
+  }
+
+  .chip-btn {
+    width: 62px;
+    height: 62px;
+  }
+
+  .chip-front {
+    padding: 8px;
+  }
+
+  .chip-back {
+    padding: 18%;
+  }
+}
+
+/* ---------------- Reduced Motion ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  .chip-inner {
+    transition-duration: 160ms;
+  }
+
+  .active-header,
+  .swatch-dock {
+    transition-duration: 120ms;
+  }
+}
