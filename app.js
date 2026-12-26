@@ -1,32 +1,30 @@
-/* On Socks Concentric Archive & Curved Arc Showcase
- * - All 33 color variants laid out radially across 4 static concentric category rings
- * - Compact sock scale, zero shadows, toe pointing toward ring center
- * - Click any ring or sock -> smooth zoom into curved product arc (White/Ivory default)
- * - Circular color chips below flip in 3D to reveal scannable SKU QR
- * - Horizontal drag / swipe / wheel / arrow keys to explore; tap outside or Esc to return
+/* On Socks Curved Arc Showcase + Concentric Overview Archive
+ * - Starts directly on the Running arc showcase (overview concentric rings remain intact on outside tap / Esc)
+ * - Left-center vertical category dial (matching the main catalogue's wheel-style left navigation)
+ * - White/Ivory colorway default, circular color chips below, 3D flip to SKU QR on click
+ * - Horizontal drag / swipe / wheel / arrow keys to explore along the arc
  */
 (function () {
   'use strict';
 
   const { categories } = window.SOCK_CATALOG;
   const { createQrSvg } = window.SockQr;
+  const CAT_COUNT = categories.length;
 
   const appEl = document.getElementById('app');
   const stageEl = document.getElementById('stage');
   const ringsSvg = document.getElementById('rings-svg');
   const socksLayer = document.getElementById('socks-layer');
-  const sideCatList = document.getElementById('side-cat-list');
+  const catDialEl = document.getElementById('cat-dial');
 
   const activeHeader = document.getElementById('active-header');
   const activeName = document.getElementById('active-name');
   const activeColor = document.getElementById('active-color');
 
-  const arcNav = document.getElementById('arc-nav');
-  const btnArcPrev = document.getElementById('btn-arc-prev');
-  const btnArcNext = document.getElementById('btn-arc-next');
-
   const swatchDock = document.getElementById('swatch-dock');
   const swatchRow = document.getElementById('swatch-row');
+  const sliderCx = document.getElementById('slider-cx');
+  const sliderCxVal = document.getElementById('slider-cx-val');
   const liveAnnouncer = document.getElementById('live-announcer');
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,33 +33,50 @@
     reducedMotion = e.matches;
   });
 
-  // Radial layout indexed by ringIndex (0 = innermost, 3 = outermost)
-  // Smaller, gallery-like scale with clean equal ring intervals and ultra-slow turntable rotation
-  const RING_RADIUS_FRACS = [0.105, 0.198, 0.295, 0.395];
-  const RING_SOCK_SCALES = [0.052, 0.055, 0.059, 0.063];
-  const RING_BASE_ANGLES = [0, Math.PI / 3, 0, 0];
-  // Calm, uniform clockwise drift (rad/s — ~4 to 5 minutes per full revolution)
-  const RING_ORBIT_SPEEDS = [0.026, 0.023, 0.020, 0.017];
+  // Concentric overview layout specs (preserved intact when returning to overview)
+  const RING_RADIUS_FRACS = [0.28, 0.60, 0.92, 1.24];
+  const RING_SOCK_SCALES = [0.180, 0.196, 0.212, 0.228];
+  const RING_REPEAT_COUNTS = [2, 3, 1, 1];
+  const RING_BASE_ANGLES = [-Math.PI * 0.15, -Math.PI * 0.08, -Math.PI * 0.05, 0];
+  const RING_ORBIT_SPEEDS = [0.019, 0.016, 0.013, 0.010];
+
+  // Left-center category dial constants (matching main catalogue CrateApp proportions)
+  const DIAL_REACH = 2;
+  const DIAL_POOL = DIAL_REACH * 2 + 3; // 7 pooled buttons
+  const DIAL_SMALL = 19 / 34;
 
   let vw = window.innerWidth;
   let vh = window.innerHeight;
-  let stageCx = vw * 0.5;
-  let stageCy = vh * 0.5;
+  let centerXRatio = 0.91;
+  let stageCx = vw * centerXRatio;
+  let stageCy = vh * 1.06;
   let minDim = Math.min(vw, vh);
+  let quarterSpan = Math.min(vw * 1.05, vh * 1.24);
 
   function updateViewport() {
     vw = window.innerWidth;
     vh = window.innerHeight;
-    stageCx = vw * 0.5;
-    stageCy = vh * 0.505;
+    stageCx = vw * centerXRatio;
+    stageCy = vh * 1.06;
     minDim = Math.min(vw, vh);
+    quarterSpan = Math.min(vw * 1.05, vh * 1.24);
   }
   updateViewport();
 
+  if (sliderCx) {
+    sliderCx.addEventListener('input', () => {
+      const pct = Number(sliderCx.value);
+      centerXRatio = pct / 100;
+      stageCx = vw * centerXRatio;
+      if (sliderCxVal) sliderCxVal.textContent = `${pct}%`;
+    });
+  }
+
+  // Start directly on Running (catIdx = 0) in arc mode; overview remains intact on backdrop click / Esc
   const state = {
-    mode: 'overview', // 'overview' | 'arc'
-    zoom: 0,
-    zoomTarget: 0,
+    mode: 'arc',
+    zoom: 1,
+    zoomTarget: 1,
     activeCatIdx: 0,
     hoveredCatIdx: -1,
 
@@ -72,6 +87,11 @@
     arcVelocity: 0,
     isDragging: false,
     snappedProdIdx: 0,
+
+    // Unwrapped continuous category dial reading (0 = Running, 1 = All-Day, ...)
+    dialPos: 0,
+    dialTarget: 0,
+    dialDragging: false,
 
     selectedVariantByProduct: new Map(),
     flippedVariantIdx: -1,
@@ -118,14 +138,12 @@
   arcGuideEl.setAttribute('class', 'ring-track is-arc-guide');
   arcGuideEl.style.opacity = '0';
 
-  const sideCatBtns = [];
-  // All 33 variant nodes laid out in overview; variantIdx === 0 doubles as the product hero in arc mode
+  const dialEls = [];
   const sockNodes = [];
-  // Per-category total variant count for even radial distribution
   const catVariantTotals = [];
 
   function buildSceneDom() {
-    // 1. SVG Rings (outer to inner so inner hit bands take priority)
+    // 1. SVG Rings (invisible hit bands for overview mode)
     const sortedForHit = categories
       .map((cat, catIdx) => ({ cat, catIdx }))
       .sort((a, b) => b.cat.ringIndex - a.cat.ringIndex);
@@ -153,16 +171,24 @@
     }
     ringsSvg.appendChild(arcGuideEl);
 
-    // 2. Sock sprite buttons — one node per color variant (all 33 socks visible in overview)
+    // 2. Sock sprite buttons (all variants + repeats for overview; primary nodes become arc heroes)
     categories.forEach((cat, catIdx) => {
-      let ringSlot = 0;
-      const totalVariants = cat.products.reduce((sum, p) => sum + p.variants.length, 0);
-      catVariantTotals[catIdx] = totalVariants;
-
+      const repeats = RING_REPEAT_COUNTS[cat.ringIndex] || 1;
+      const baseVariants = [];
       cat.products.forEach((product, prodIdx) => {
         product.variants.forEach((variant, variantIdx) => {
+          baseVariants.push({ product, prodIdx, variant, variantIdx });
+        });
+      });
+
+      const totalInRing = baseVariants.length * repeats;
+      catVariantTotals[catIdx] = totalInRing;
+
+      let ringSlot = 0;
+      for (let rep = 0; rep < repeats; rep++) {
+        for (const { product, prodIdx, variant, variantIdx } of baseVariants) {
           const slotIdx = ringSlot++;
-          const isPrimary = variantIdx === 0;
+          const isPrimary = rep === 0 && variantIdx === 0;
 
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -184,7 +210,7 @@
             prodIdx,
             variantIdx,
             slotIdx,
-            totalInRing: totalVariants,
+            totalInRing,
             isPrimary,
             product,
             variant,
@@ -217,48 +243,50 @@
               }
             }
           });
-        });
-      });
+        }
+      }
     });
 
-    // 3. Left category list
-    categories.forEach((cat, catIdx) => {
+    // 3. Left-center vertical category dial (main catalogue wheel style)
+    for (let n = 0; n < DIAL_POOL; n++) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'cat-rail-btn';
-      btn.textContent = cat.name;
+      btn.className = 'dial-item';
       btn.addEventListener('pointerenter', () => {
-        if (state.mode === 'overview') setHoveredCat(catIdx);
+        const j = Number(btn.dataset.dial);
+        if (state.mode === 'overview' && Number.isFinite(j)) {
+          setHoveredCat(wrapIndex(j, CAT_COUNT));
+        }
       });
       btn.addEventListener('pointerleave', () => {
-        if (state.mode === 'overview' && state.hoveredCatIdx === catIdx) setHoveredCat(-1);
+        if (state.mode === 'overview') setHoveredCat(-1);
       });
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        selectCategoryFromNav(catIdx);
+        if (dialMoved) return;
+        const j = Number(btn.dataset.dial);
+        if (Number.isFinite(j)) {
+          landDial(j);
+        }
       });
-      sideCatList.appendChild(btn);
-      sideCatBtns[catIdx] = btn;
-    });
+      catDialEl.appendChild(btn);
+      dialEls.push(btn);
+    }
   }
 
   function setHoveredCat(catIdx) {
     state.hoveredCatIdx = catIdx;
-    categories.forEach((_, i) => {
-      const isHov = i === catIdx && state.mode === 'overview';
-      ringTrackEls[i].classList.toggle('is-hovered', isHov);
-      sideCatBtns[i].classList.toggle('is-hovered', isHov);
-    });
   }
 
   function pickClosestTopProduct(catIdx) {
     const baseAngle = state.ringAngles[catIdx];
     const total = catVariantTotals[catIdx] || 1;
+    const quarterMidAngle = -Math.PI * 0.25;
     let bestProdIdx = 0;
     let bestDist = Infinity;
     for (const node of sockNodes) {
       if (node.catIdx !== catIdx) continue;
-      const a = normalizeAngle(baseAngle + (node.slotIdx * Math.PI * 2) / total);
+      const a = normalizeAngle(baseAngle + (node.slotIdx * Math.PI * 2) / total - quarterMidAngle);
       const dist = Math.abs(a);
       if (dist < bestDist) {
         bestDist = dist;
@@ -268,11 +296,136 @@
     return bestProdIdx;
   }
 
-  // ---------------- Mode & Category Transitions ----------------
-  function enterCategory(catIdx, focusProdIdx = 0) {
-    setHoveredCat(-1);
+  // ---------------- Left-Center Category Dial Interaction ----------------
+  function syncDialToCategory(catIdx) {
+    const delta = shortestLoopDelta(catIdx, state.dialTarget, CAT_COUNT);
+    state.dialTarget += delta;
+  }
 
-    // Restore previous category's primary images back to default variant 0
+  function landDial(unwrappedIdx) {
+    const target = Math.round(unwrappedIdx);
+    state.dialTarget = target;
+    const catIdx = wrapIndex(target, CAT_COUNT);
+    if (state.mode === 'overview') {
+      enterCategory(catIdx, 0, true);
+    } else if (catIdx !== state.activeCatIdx) {
+      state.zoom = Math.min(state.zoom, 0.35);
+      enterCategory(catIdx, 0, true);
+    }
+  }
+
+  let dialPointerDown = false;
+  let dialPointerId = null;
+  let dialDownY = 0;
+  let dialLastY = 0;
+  let dialLastTime = 0;
+  let dialVelocity = 0;
+  let dialMoved = false;
+
+  catDialEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    dialPointerDown = true;
+    dialPointerId = e.pointerId;
+    dialDownY = e.clientY;
+    dialLastY = e.clientY;
+    dialLastTime = performance.now();
+    dialVelocity = 0;
+    dialMoved = false;
+    state.dialDragging = true;
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!dialPointerDown || e.pointerId !== dialPointerId) return;
+    if (Math.abs(e.clientY - dialDownY) > 7) {
+      dialMoved = true;
+    }
+    const now = performance.now();
+    const dt = Math.max(0.004, (now - dialLastTime) / 1000);
+    const dy = e.clientY - dialLastY;
+    const rowPx = vw <= 780 ? 36 : 44;
+    const delta = -dy / rowPx;
+    state.dialPos += delta;
+    state.dialTarget = state.dialPos;
+    dialVelocity = delta / dt;
+    dialLastY = e.clientY;
+    dialLastTime = now;
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!dialPointerDown || e.pointerId !== dialPointerId) return;
+    dialPointerDown = false;
+    dialPointerId = null;
+    state.dialDragging = false;
+
+    if (dialMoved) {
+      const flick = Math.max(-2, Math.min(2, dialVelocity * 0.12));
+      landDial(Math.round(state.dialPos + flick));
+      window.setTimeout(() => {
+        dialMoved = false;
+      }, 0);
+    }
+  });
+
+  window.addEventListener('pointercancel', () => {
+    dialPointerDown = false;
+    dialPointerId = null;
+    state.dialDragging = false;
+  });
+
+  let dialWheelTimer = null;
+  catDialEl.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      state.dialTarget += e.deltaY / 90;
+      clearTimeout(dialWheelTimer);
+      dialWheelTimer = window.setTimeout(() => {
+        landDial(Math.round(state.dialTarget));
+      }, 110);
+    },
+    { passive: false }
+  );
+
+  function renderDial(c) {
+    const rowPx = vw <= 780 ? 34 : 44;
+    const centreGap = vw <= 780 ? 8 : 12;
+    const base = Math.floor(c) - DIAL_REACH - 1;
+    const activeRounded = Math.round(c);
+
+    for (let n = 0; n < DIAL_POOL; n++) {
+      const el = dialEls[n];
+      const j = base + n;
+      const off = j - c;
+      const ao = Math.abs(off);
+      const catIdx = wrapIndex(j, CAT_COUNT);
+      const name = categories[catIdx].name;
+
+      if (el.textContent !== name) el.textContent = name;
+      const key = String(j);
+      if (el.dataset.dial !== key) el.dataset.dial = key;
+
+      const near = Math.max(0, 1 - ao);
+      const y = Math.sign(off) * (rowPx * ao + centreGap * Math.min(1, ao));
+      const scale = DIAL_SMALL + (1 - DIAL_SMALL) * near * near * (3 - 2 * near);
+      el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) translateY(-50%) scale(${scale.toFixed(3)})`;
+
+      const opacity =
+        ao <= DIAL_REACH
+          ? 1 - 0.62 * Math.pow(ao / DIAL_REACH, 1.45)
+          : Math.max(0, DIAL_REACH + 1 - ao) * 0.38;
+      el.style.opacity = opacity.toFixed(3);
+      el.style.pointerEvents = opacity > 0.08 ? 'auto' : 'none';
+      el.classList.toggle('is-active', j === activeRounded);
+      el.setAttribute('aria-current', state.mode === 'arc' && j === activeRounded ? 'true' : 'false');
+      el.tabIndex = ao <= DIAL_REACH ? 0 : -1;
+    }
+  }
+
+  // ---------------- Mode & Category Transitions ----------------
+  function enterCategory(catIdx, focusProdIdx = 0, fromDial = false) {
+    setHoveredCat(-1);
     resetCategoryPrimaryImages(state.activeCatIdx);
 
     const cat = categories[catIdx];
@@ -285,11 +438,13 @@
     state.snappedProdIdx = focusProdIdx;
     state.flippedVariantIdx = -1;
 
-    // Default to White/Ivory (variant index 0) when entering arc mode
+    if (!fromDial) {
+      syncDialToCategory(catIdx);
+    }
+
     resetCategoryPrimaryImages(catIdx);
 
     appEl.dataset.mode = 'arc';
-    updateChromeUi();
     renderActiveProductUi();
     announce(`${cat.name} ${cat.products[focusProdIdx].name}`);
   }
@@ -305,7 +460,6 @@
 
   function exitToOverview() {
     if (state.mode === 'overview') return;
-    // Restore default variant 0 on primary nodes so overview shows every colorway once cleanly
     resetCategoryPrimaryImages(state.activeCatIdx);
 
     state.mode = 'overview';
@@ -313,33 +467,11 @@
     state.flippedVariantIdx = -1;
     state.arcVelocity = 0;
     appEl.dataset.mode = 'overview';
-    updateChromeUi();
     activeHeader.classList.remove('is-visible');
     activeHeader.setAttribute('aria-hidden', 'true');
     swatchDock.classList.remove('is-visible');
     swatchDock.setAttribute('aria-hidden', 'true');
-    arcNav.classList.remove('is-visible');
-    arcNav.setAttribute('aria-hidden', 'true');
     announce('전체 동심원 보기');
-  }
-
-  function selectCategoryFromNav(catIdx) {
-    if (state.mode === 'overview') {
-      enterCategory(catIdx, 0);
-      return;
-    }
-    if (catIdx === state.activeCatIdx) return;
-
-    state.zoom = Math.min(state.zoom, 0.32);
-    enterCategory(catIdx, 0);
-  }
-
-  function updateChromeUi() {
-    const isArc = state.mode === 'arc';
-    sideCatBtns.forEach((btn, i) => {
-      btn.classList.toggle('is-active', isArc && i === state.activeCatIdx);
-      btn.setAttribute('aria-current', isArc && i === state.activeCatIdx ? 'true' : 'false');
-    });
   }
 
   // ---------------- Active Product & Color Chip 3D Flip QR ----------------
@@ -404,10 +536,6 @@
     activeHeader.setAttribute('aria-hidden', 'false');
     swatchDock.classList.add('is-visible');
     swatchDock.setAttribute('aria-hidden', 'false');
-
-    const hasSiblings = cat.products.length > 1;
-    arcNav.classList.toggle('is-visible', hasSiblings);
-    arcNav.setAttribute('aria-hidden', hasSiblings ? 'false' : 'true');
 
     swatchRow.innerHTML = '';
     product.variants.forEach((v, vIdx) => {
@@ -481,17 +609,7 @@
     announce(state.flippedVariantIdx === vIdx ? `${v.color} SKU ${v.sku} QR` : v.color);
   }
 
-  // ---------------- Arc Controls & Pointer Interaction ----------------
-  btnArcPrev.addEventListener('click', (e) => {
-    e.stopPropagation();
-    stepArc(-1);
-  });
-
-  btnArcNext.addEventListener('click', (e) => {
-    e.stopPropagation();
-    stepArc(1);
-  });
-
+  // ---------------- Stage Pointer, Drag & Keyboard Interaction ----------------
   function stepArc(dir) {
     if (state.mode !== 'arc') return;
     const cat = categories[state.activeCatIdx];
@@ -514,8 +632,9 @@
     if (e.button !== 0) return;
     if (
       e.target.closest('.swatch-dock') ||
-      e.target.closest('.arc-arrow') ||
-      e.target.closest('.top-bar')
+      e.target.closest('.top-bar') ||
+      e.target.closest('.cat-dial') ||
+      e.target.closest('.tune-bar')
     ) {
       return;
     }
@@ -641,6 +760,12 @@
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stepArc(-1);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        landDial(Math.round(state.dialTarget) + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        landDial(Math.round(state.dialTarget) - 1);
       }
     }
   });
@@ -675,7 +800,6 @@
       state.zoom = state.zoomTarget;
     }
 
-    // Ultra-slow, calm clockwise rotation in overview (fades smoothly to a halt while zooming)
     const orbitFactor = 1 - smoothstep(0, 0.45, state.zoom);
     if (!reducedMotion && orbitFactor > 0.001) {
       categories.forEach((cat, i) => {
@@ -694,6 +818,16 @@
       }
     }
 
+    if (!state.dialDragging) {
+      const dialRate = reducedMotion ? 24 : 13;
+      const dialAlpha = 1 - Math.exp(-dialRate * dt);
+      state.dialPos += (state.dialTarget - state.dialPos) * dialAlpha;
+      if (Math.abs(state.dialPos - state.dialTarget) < 0.0005) {
+        state.dialPos = state.dialTarget;
+      }
+    }
+
+    renderDial(state.dialPos);
     renderFrame();
     requestAnimationFrame(tick);
   }
@@ -712,19 +846,20 @@
     const centerSockPx = Math.min(350, vh * 0.41, vw * 0.52);
     const centerScale = centerSockPx / 240;
 
-    // 1. Concentric SVG rings
     const overviewAlpha = 1 - smoothstep(0.05, 0.55, z);
-    const hitBand = Math.max(36, minDim * 0.09);
+    const hitBand = Math.max(72, quarterSpan * 0.28);
 
     categories.forEach((cat, catIdx) => {
-      const baseR = minDim * RING_RADIUS_FRACS[cat.ringIndex];
+      const baseR = quarterSpan * RING_RADIUS_FRACS[cat.ringIndex];
       let ringR = baseR;
+      let ringCx = stageCx;
       let ringCy = stageCy;
       let ringOpacity = overviewAlpha;
 
       if (z > 0.001) {
         if (catIdx === state.activeCatIdx) {
           ringR = lerp(baseR, arcRadius, zEase);
+          ringCx = lerp(stageCx, arcCenterX, zEase);
           ringCy = lerp(stageCy, arcTopY + arcRadius, zEase);
           ringOpacity = lerp(1, 0, smoothstep(0.45, 0.95, z));
         } else {
@@ -735,7 +870,7 @@
       }
 
       const track = ringTrackEls[catIdx];
-      track.setAttribute('cx', stageCx.toFixed(1));
+      track.setAttribute('cx', ringCx.toFixed(1));
       track.setAttribute('cy', ringCy.toFixed(1));
       track.setAttribute('r', Math.max(1, ringR).toFixed(1));
       track.style.opacity = ringOpacity.toFixed(3);
@@ -752,21 +887,18 @@
     arcGuideEl.setAttribute('r', arcRadius.toFixed(1));
     arcGuideEl.style.opacity = (smoothstep(0.55, 1, z) * 0.85).toFixed(3);
 
-    // 2. Position all 33 sock variant nodes
     const hasOverviewHover = state.mode === 'overview' && state.hoveredCatIdx !== -1;
 
     for (const node of sockNodes) {
       const { catIdx, prodIdx, slotIdx, totalInRing, isPrimary, el } = node;
       const cat = categories[catIdx];
-      const baseR = minDim * RING_RADIUS_FRACS[cat.ringIndex];
+      const baseR = quarterSpan * RING_RADIUS_FRACS[cat.ringIndex];
 
-      // Even radial spacing for every colorway on its category ring, toe pointing to center
       const orbitAngle = state.ringAngles[catIdx] + (slotIdx * Math.PI * 2) / totalInRing;
       const ovX = stageCx + Math.sin(orbitAngle) * baseR;
       const ovY = stageCy - Math.cos(orbitAngle) * baseR;
       const ovScale = (minDim * RING_SOCK_SCALES[cat.ringIndex]) / 240;
       const radialRotDeg = (orbitAngle * 180) / Math.PI;
-      // Subtle focus dimming instead of harsh ring strokes when hovering a category
       const ovHoverOpacity = hasOverviewHover && state.hoveredCatIdx !== catIdx ? 0.28 : 1;
 
       if (catIdx !== state.activeCatIdx) {
@@ -786,7 +918,6 @@
         continue;
       }
 
-      // Active category: calculate product's arc destination
       const nProd = cat.products.length;
       const d = shortestLoopDelta(prodIdx, state.arcPos, nProd);
       const absD = Math.abs(d);
@@ -808,7 +939,6 @@
       const arcRotDeg = (thetaArc * 180) / Math.PI * 0.38;
 
       if (!isPrimary) {
-        // Alternate color variants gracefully fold toward their product's arc slot and fade out on zoom
         const x = lerp(ovX, arcX, zEase);
         const y = lerp(ovY, arcYAdjusted, zEase);
         const s = lerp(ovScale, arcScale * 0.72, zEase);
@@ -845,6 +975,8 @@
   }
 
   buildSceneDom();
-  updateChromeUi();
+  renderActiveProductUi();
+  renderDial(state.dialPos);
+  renderFrame();
   requestAnimationFrame(tick);
 })();

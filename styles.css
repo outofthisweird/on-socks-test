@@ -8,8 +8,6 @@
   --bg: #ffffff;
   --ink: #0c0c0d;
   --ink-muted: #6e6e73;
-  --ring-stroke: rgba(12, 12, 13, 0.14);
-  --ring-hover: #0077ff;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -86,40 +84,43 @@ body {
   text-align: right;
 }
 
-/* Minimal left category list */
-.cat-list {
-  margin-top: clamp(22px, 3vh, 34px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+/* ---------------- Left-Center Category Dial (Main Catalogue Style) ---------------- */
+.cat-dial {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(190px, 22vw, 300px);
+  height: 300px;
+  z-index: 42;
+  touch-action: none;
+  cursor: ns-resize;
 }
 
-.cat-rail-btn {
-  appearance: none;
+.dial-item {
+  position: absolute;
+  left: clamp(22px, 3vw, 40px);
+  top: 50%;
   border: 0;
   background: transparent;
-  padding: 3px 8px 3px 0;
+  padding: 4px 0;
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   font: inherit;
-  font-size: 14px;
+  font-size: clamp(22px, 2.25vw, 32px);
   font-weight: 400;
+  line-height: 1.15;
   letter-spacing: -0.01em;
-  color: var(--ink-muted);
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.cat-rail-btn:hover,
-.cat-rail-btn.is-hovered,
-.cat-rail-btn.is-active {
   color: var(--ink);
+  white-space: nowrap;
+  text-align: left;
+  transform-origin: 0 50%;
+  will-change: transform, opacity;
+  cursor: pointer;
+  opacity: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.cat-rail-btn.is-active {
+.dial-item.is-active {
   font-weight: 600;
 }
 
@@ -151,14 +152,6 @@ body {
 
 .ring-track {
   fill: none;
-  stroke: none;
-}
-
-.ring-track.is-hovered {
-  stroke: none;
-}
-
-.ring-track.is-arc-guide {
   stroke: none;
 }
 
@@ -254,55 +247,6 @@ body {
   font-weight: 400;
   color: #3a3a3e;
   letter-spacing: -0.01em;
-}
-
-/* ---------------- Arc Left/Right Arrows ---------------- */
-.arc-nav {
-  position: absolute;
-  inset: 0;
-  z-index: 22;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 240ms ease;
-}
-
-.arc-nav.is-visible {
-  opacity: 1;
-}
-
-.arc-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid rgba(12, 12, 13, 0.14);
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  pointer-events: auto;
-  scale: 1;
-  transition: scale 140ms ease, border-color 150ms ease;
-}
-
-.arc-arrow:hover {
-  border-color: rgba(12, 12, 13, 0.42);
-}
-
-.arc-arrow:active {
-  scale: 0.94;
-}
-
-.arc-prev {
-  left: clamp(16px, 2.6vw, 34px);
-}
-
-.arc-next {
-  right: clamp(16px, 2.6vw, 34px);
 }
 
 /* ---------------- Bottom Color Chips & 3D Flip QR ---------------- */
@@ -426,19 +370,62 @@ body {
   display: block;
 }
 
+/* ---------------- Local Overview Center-X Slider ---------------- */
+.tune-bar {
+  position: fixed;
+  left: clamp(20px, 3vw, 40px);
+  bottom: 22px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(12, 12, 13, 0.14);
+  transition: opacity 200ms ease;
+}
+
+.app[data-mode="arc"] .tune-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tune-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.tune-label output {
+  min-width: 36px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tune-slider {
+  width: 170px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
 /* ---------------- Responsive Adjustments ---------------- */
 @media (max-width: 780px) {
-  .cat-list {
-    margin-top: 16px;
+  .cat-dial {
+    width: 165px;
+    height: 240px;
   }
 
-  .cat-rail-btn {
-    font-size: 13px;
-  }
-
-  .arc-arrow {
-    width: 34px;
-    height: 34px;
+  .dial-item {
+    font-size: 20px;
   }
 
   .chip-btn {

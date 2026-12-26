@@ -7,11 +7,10 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="app" class="app" data-mode="overview">
+  <div id="app" class="app" data-mode="arc">
     <header class="top-bar">
       <div class="brand-left">
         <span class="wordmark">DREAM</span>
-        <nav class="cat-list" aria-label="Sock categories" id="side-cat-list"></nav>
       </div>
 
       <div class="brand-right">
@@ -19,31 +18,37 @@
       </div>
     </header>
 
+    <!-- Left-center vertical category dial (matching main catalogue layout) -->
+    <nav class="cat-dial" id="cat-dial" aria-label="Sock categories"></nav>
+
     <main class="stage" id="stage" aria-label="On 양말 동심원 및 호 탐색 무대">
       <svg class="rings-svg" id="rings-svg" aria-hidden="true"></svg>
 
       <div class="socks-layer" id="socks-layer"></div>
 
-      <div class="active-header" id="active-header" aria-hidden="true">
+      <div class="active-header" id="active-header" aria-hidden="false">
         <h2 class="active-name" id="active-name"></h2>
         <p class="active-color" id="active-color"></p>
       </div>
 
-      <div class="arc-nav" id="arc-nav" aria-hidden="true">
-        <button type="button" class="arc-arrow arc-prev" id="btn-arc-prev" aria-label="이전 양말">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M11 4.5L6.5 9L11 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-        <button type="button" class="arc-arrow arc-next" id="btn-arc-next" aria-label="다음 양말">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M7 4.5L11.5 9L7 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
+      <div class="swatch-dock" id="swatch-dock" aria-hidden="false">
+        <div class="swatch-row" id="swatch-row" role="group" aria-label="컬러 옵션 및 SKU QR"></div>
       </div>
 
-      <div class="swatch-dock" id="swatch-dock" aria-hidden="true">
-        <div class="swatch-row" id="swatch-row" role="group" aria-label="컬러 옵션 및 SKU QR"></div>
+      <div class="tune-bar" id="tune-bar">
+        <label class="tune-label" for="slider-cx">
+          <span>중심 X</span>
+          <output id="slider-cx-val" for="slider-cx">91%</output>
+        </label>
+        <input
+          id="slider-cx"
+          class="tune-slider"
+          type="range"
+          min="50"
+          max="115"
+          step="1"
+          value="91"
+        />
       </div>
     </main>
 
